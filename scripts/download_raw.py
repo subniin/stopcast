@@ -23,6 +23,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -31,6 +32,21 @@ from datetime import date
 from pathlib import Path
 
 RAW_DIR = Path("data/raw")
+
+
+def urlopen_retry(url: str, timeout: int = 60, attempts: int = 4):
+    """data.go.kr occasionally times out from GitHub runners; retry."""
+    last: Exception | None = None
+    for attempt in range(attempts):
+        try:
+            return urllib.request.urlopen(url, timeout=timeout)
+        except (urllib.error.URLError, TimeoutError) as exc:
+            if isinstance(exc, urllib.error.HTTPError):
+                raise
+            last = exc
+            print(f"retry {attempt + 1}/{attempts}: {exc}", file=sys.stderr)
+            time.sleep(10 * (attempt + 1))
+    raise RuntimeError(f"download failed after {attempts} attempts: {last}")
 
 
 def download(url: str, dest: Path) -> None:
@@ -237,7 +253,7 @@ def download_weather(years: int = 3) -> list[str]:
             "https://apis.data.go.kr/1360000/AsosDalyInfoService/"
             f"getWthrDataList?{params}"
         )
-        with urllib.request.urlopen(url, timeout=60) as resp:
+        with urlopen_retry(url) as resp:
             payload = json.load(resp)
         items = (
             payload.get("response", {})
@@ -295,7 +311,7 @@ def download_holidays(years: range) -> None:
             f"SpcdeInfoService/getRestDeInfo?{params}"
         )
         try:
-            with urllib.request.urlopen(url, timeout=30) as resp:
+            with urlopen_retry(url) as resp:
                 root = ET.fromstring(resp.read())
         except urllib.error.HTTPError as exc:
             body = exc.read().decode("utf-8", errors="replace")[:500]
