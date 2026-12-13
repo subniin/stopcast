@@ -20,8 +20,8 @@ from __future__ import annotations
 
 import csv
 import json
-import re
 import os
+import re
 import sys
 import urllib.parse
 import urllib.request
