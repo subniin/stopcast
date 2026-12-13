@@ -234,6 +234,23 @@ def build_weekday_weather_factor(features_daily: pd.DataFrame) -> pd.DataFrame:
         factor_column_name(value, day, weather, temp) for value, day, weather, temp in pivot.columns
     ]
     pivot = pivot.reset_index()
+    # A group with no days at all in the window (or a label mismatch
+    # upstream) must not crash the build: materialize every expected
+    # column, NaN where absent, and say what labels were seen.
+    expected = [
+        factor_column_name(value, day, weather, temp)
+        for value in ("평균승차", "평균하차", "표본수")
+        for day in ("평일", "주말+공휴일")
+        for weather in ("맑음", "강수")
+        for temp in _TEMP_LABELS
+    ]
+    missing = [c for c in expected if c not in pivot.columns]
+    if missing:
+        print(f"demand_factors: missing group columns {missing}")
+        for col in ("요일구분", "날씨구분", "기온구분"):
+            print(col, features_daily[col].value_counts(dropna=False).to_dict())
+        for col in missing:
+            pivot[col] = float("nan")
 
     # A stop with no boarding at all on baseline days (서울 스코프의 가상 정류장 등)
     # has nothing to take a ratio against -- leave it NaN rather than let x/0
