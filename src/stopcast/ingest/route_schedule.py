@@ -12,7 +12,7 @@ from pathlib import Path
 import pandas as pd
 
 from stopcast.ingest._common import clean_stop_name, is_night_bus
-from stopcast.ingest.oa12913 import DEMO_STOP_IDS, load_boarding_alighting, HOURLY_BOARDING_DIRNAME
+from stopcast.ingest.oa12913 import DEMO_STOP_IDS, HOURLY_BOARDING_DIRNAME, load_boarding_alighting
 
 _SHEET_TO_DAY_TYPE = {
     "평일공동배차": "평일",

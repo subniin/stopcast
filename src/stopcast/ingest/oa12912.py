@@ -13,7 +13,6 @@ import pandas as pd
 from stopcast.ingest._common import clean_stop_name, read_cp949_csv
 from stopcast.ingest.oa12913 import DEMO_STOP_IDS
 
-
 _USECOLS = ["표준버스정류장ID", "역명", "사용일자", "승차총승객수", "하차총승객수"]
 
 

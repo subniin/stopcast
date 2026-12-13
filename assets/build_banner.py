@@ -52,7 +52,7 @@ def bus():
 
 
 def sample(lines, n):
-    seg = [(a, b, math.dist(a, b)) for line in lines for a, b in zip(line, line[1:])]
+    seg = [(a, b, math.dist(a, b)) for line in lines for a, b in zip(line, line[1:], strict=False)]
     total, out, k, acc = sum(s[2] for s in seg), [], 0, 0.0
     for i in range(n):
         d = (i + .5) * total / n
@@ -61,7 +61,7 @@ def sample(lines, n):
             k += 1
         a, b, length = seg[k]
         t = (d - acc) / length if length else 0
-        out.append(tuple(p + (q - p) * t for p, q in zip(a, b)))
+        out.append(tuple(p + (q - p) * t for p, q in zip(a, b, strict=True)))
     return out
 
 
@@ -100,8 +100,8 @@ def build(theme: str) -> str:
         a = ease(min(1, u / .2)) if u < .2 else 1 - ease(max(0, (u - .78) / .22))
         pc, sc = 12 + (PITCH - 12) * a, 115 + (SCALE - 115) * a
         frames.append([
-            project(tuple(c + (m - c) * a for c, m in zip(cp, mp)), theta, pc, CX, CY, sc)
-            for cp, mp in zip(CLOUD, MODEL)
+            project(tuple(c + (m - c) * a for c, m in zip(cp, mp, strict=True)), theta, pc, CX, CY, sc)
+            for cp, mp in zip(CLOUD, MODEL, strict=True)
         ])
     frames.append(frames[0])
     timing = f'dur="{SLOT}s" begin="-{SLOT * .4:.1f}s" repeatCount="indefinite"'
