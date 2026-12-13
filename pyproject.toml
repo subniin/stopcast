@@ -8,10 +8,13 @@ version = "0.3.0"
 description = "Bus stop congestion estimation from public boarding/alighting data"
 readme = "README.md"
 license = { text = "Apache-2.0" }
-requires-python = ">=3.11,<3.12"
+requires-python = ">=3.11"
 dependencies = [
     "numpy>=1.26",
     "pandas>=2.1",
+    # load_dataset() reads the prebuilt parquet release; without pyarrow
+    # the headline feature fails on a plain `pip install stopcast`.
+    "pyarrow>=15.0",
 ]
 
 [project.optional-dependencies]
