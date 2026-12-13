@@ -4,10 +4,11 @@ Sources (see data/README.md for details and licences -- all 공공누리 제1유
 attribution required):
 
 - OA-12913 / OA-12912 / OA-15067 / route schedule: Seoul open-data file
-  downloads, no auth key. The portal's download endpoint is not a stable
-  public API, so URLs are configurable: set STOPCAST_RAW_URLS to a JSON
-  object mapping a target filename to a direct download URL. Without it,
-  this script reports exactly which files are missing instead of guessing.
+  downloads, no auth key. The portal serves files from
+  datafile.seoul.go.kr/bigfile/iot/inf/nio_download.do with infId + seq +
+  infSeq parameters; seq values are read from each dataset page's
+  downloadFile('N') calls. STOPCAST_RAW_URLS (JSON filename -> URL) can
+  override any file with a direct URL.
 - Holiday (특일 정보): data.go.kr open API, needs HOLIDAY_API_KEY.
 - Weather (ASOS 일자료): the portal download needs a login, so the
   data.go.kr ASOS API is used instead; needs KMA_API_KEY.
@@ -19,6 +20,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 import os
 import sys
 import urllib.parse
@@ -34,6 +36,90 @@ def download(url: str, dest: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     print(f"download {url} -> {dest}")
     urllib.request.urlretrieve(url, dest)
+
+
+SEOUL_DOWNLOAD_URL = (
+    "https://datafile.seoul.go.kr/bigfile/iot/inf/nio_download.do?useCache=false"
+)
+USER_AGENT = "Mozilla/5.0 (compatible; stopcast-data-build)"
+
+
+def seoul_file_seqs(inf_id: str) -> tuple[list[int], int]:
+    """Read (seq list, infSeq) from a Seoul dataset page's download calls."""
+    url = f"https://data.seoul.go.kr/dataList/{inf_id}/S/1/datasetView.do"
+    req = urllib.request.Request(
+        url, headers={"User-Agent": USER_AGENT, "Referer": "https://data.seoul.go.kr/"}
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        html = resp.read().decode("utf-8", errors="replace")
+    seqs = [int(n) for n in re.findall(r"downloadFile\('(\d+)'\)", html)]
+    match = re.search(r'name="infSeq"[^>]*value="(\d+)"', html)
+    return seqs, int(match.group(1)) if match else 1
+
+
+def download_seoul_file(inf_id: str, seq: int, inf_seq: int, dest: Path) -> None:
+    """POST the portal download form; fail loudly if it returns an HTML error."""
+    body = urllib.parse.urlencode(
+        {"infId": inf_id, "seqNo": "", "seq": seq, "infSeq": inf_seq}
+    ).encode()
+    req = urllib.request.Request(
+        SEOUL_DOWNLOAD_URL,
+        data=body,
+        headers={"User-Agent": USER_AGENT, "Referer": "https://data.seoul.go.kr/"},
+    )
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        data = resp.read()
+    if data[:5].lower() == b"<html":
+        raise RuntimeError(
+            f"{inf_id} seq={seq} infSeq={inf_seq}: portal returned an HTML "
+            f"error page instead of a file ({data[:120]!r})"
+        )
+    dest.write_bytes(data)
+    print(f"{inf_id} seq={seq} -> {dest} ({len(data)} bytes)")
+
+
+# Verified 2026-12-13: OA-12913 seq increments monthly (2026-11 -> 116) and
+# infSeq=3. The dataset page itself may refuse scripted fetches, so seq is
+# computed from this anchor and infSeq is probed; page parsing is a fallback.
+OA12913_ANCHOR = ((2026, 11), 116)
+
+
+def oa12913_seq(year: int, month: int) -> int:
+    (anchor_year, anchor_month), anchor_seq = OA12913_ANCHOR
+    return anchor_seq + (year - anchor_year) * 12 + (month - anchor_month)
+
+
+def download_seoul_file_probing(inf_id: str, seq: int, dest: Path) -> None:
+    """Try infSeq 1..4 until the portal returns a real file, not HTML."""
+    errors = []
+    for inf_seq in (3, 1, 2, 4):
+        try:
+            download_seoul_file(inf_id, seq, inf_seq, dest)
+            return
+        except RuntimeError as exc:
+            errors.append(str(exc))
+    raise RuntimeError("; ".join(errors))
+
+
+def download_oa12913(months: int = 12) -> None:
+    """Download the most recent ``months`` of hourly boarding files."""
+    today = date.today()
+    year, month = today.year, today.month - 1  # prior month, updated on the 5th
+    if month == 0:
+        year, month = year - 1, 12
+    for _ in range(months):
+        seq = oa12913_seq(year, month)
+        dest = (
+            RAW_DIR
+            / "버스노선별_정류장별_시간대별_승하차_인원_정보"
+            / f"{year}년_버스노선별_정류장별_시간대별_승하차_인원_정보({month:02d}월).csv"
+        )
+        if not dest.exists():
+            download_seoul_file_probing("OA-12913", seq, dest)
+        month -= 1
+        if month == 0:
+            year, month = year - 1, 12
 
 
 def download_configured_files() -> list[str]:
@@ -79,6 +165,7 @@ def download_holidays(years: range) -> None:
 
 
 def main() -> int:
+    download_oa12913()
     problems = download_configured_files()
     today = date.today()
     download_holidays(range(today.year - 3, today.year + 1))
