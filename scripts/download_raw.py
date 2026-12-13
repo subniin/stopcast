@@ -284,11 +284,7 @@ def download_configured_files() -> list[str]:
     """Fetch Seoul file datasets from STOPCAST_RAW_URLS (filename -> URL)."""
     raw = os.environ.get("STOPCAST_RAW_URLS", "")
     if not raw:
-        return [
-            "STOPCAST_RAW_URLS가 비어 있어 서울 파일데이터를 받지 못했습니다. "
-            "data/README.md §1·§2·§3·§7의 파일을 직접 받아 data/raw/에 넣거나, "
-            "직접 다운로드 URL을 STOPCAST_RAW_URLS(JSON)로 지정하세요."
-        ]
+        return []  # optional override; Seoul datasets download automatically
     for filename, url in json.loads(raw).items():
         download(url, RAW_DIR / filename)
     return []
