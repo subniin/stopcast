@@ -71,10 +71,15 @@ def build_features_daily(
 ) -> pd.DataFrame:
     """Join corridor/weather/holiday data and attach 요일구분/날씨구분/기온구분 labels."""
     holiday_dates = set(holiday_daily["사용일자"])
-    merged = corridor_daily.merge(weather_daily, on="사용일자", how="left")
-    merged["요일구분"] = _day_type(merged["사용일자"], holiday_dates)
-    merged["날씨구분"] = _weather_type(merged["강수량"], merged["신적설"])
-    merged["기온구분"] = _temp_type(merged["최고기온"])
+    # Seoul scope is 13.7M rows; keep only the weather columns the labels
+    # need and store labels as categories so the groupby in
+    # build_weekday_weather_factor stays within a 16GB runner.
+    weather_cols = weather_daily[["사용일자", "강수량", "신적설", "최고기온"]]
+    merged = corridor_daily.merge(weather_cols, on="사용일자", how="left")
+    merged["요일구분"] = _day_type(merged["사용일자"], holiday_dates).astype("category")
+    merged["날씨구분"] = _weather_type(merged["강수량"], merged["신적설"]).astype("category")
+    merged["기온구분"] = _temp_type(merged["최고기온"]).astype("category")
+    merged["정류장명"] = merged["정류장명"].astype("category")
     return merged
 
 
