@@ -84,7 +84,7 @@ def build_features_daily(
         사용일자=pd.to_numeric(weather_daily["사용일자"], errors="coerce")
     ).dropna(subset=["사용일자"])
     weather_daily["사용일자"] = weather_daily["사용일자"].astype("int64")
-    weather_cols = weather_daily[["사용일자", "강수량", "신적설", "최고기온"]]
+    weather_cols = weather_daily[["사용일자", "강수량", "신적설", "최고기온", "평균기온"]]
     merged = corridor_daily.merge(weather_cols, on="사용일자", how="left")
     merged["요일구분"] = _day_type(merged["사용일자"], holiday_dates).astype("category")
     merged["날씨구분"] = _weather_type(merged["강수량"], merged["신적설"]).astype("category")
