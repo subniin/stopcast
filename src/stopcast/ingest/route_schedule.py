@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from stopcast.ingest._common import clean_stop_name, is_night_bus, read_cp949_csv
-from stopcast.ingest.oa12913 import DEMO_STOP_IDS, HOURLY_BOARDING_DIRNAME
+from stopcast.ingest._common import clean_stop_name, is_night_bus
+from stopcast.ingest.oa12913 import DEMO_STOP_IDS, load_boarding_alighting, HOURLY_BOARDING_DIRNAME
 
 _SHEET_TO_DAY_TYPE = {
     "평일공동배차": "평일",
@@ -227,8 +227,10 @@ def run(
     )
     schedule_xlsx = next(raw_dir.glob("*버스노선기본정보*.xlsx"))
 
+    # load_boarding_alighting coerces 표준버스정류장ID to int64; raw monthly
+    # files mix text and numeric IDs, which breaks parquet writes.
     boarding_df = pd.concat(
-        [read_cp949_csv(path, low_memory=False) for path in boarding_csvs], ignore_index=True
+        [load_boarding_alighting(path) for path in boarding_csvs], ignore_index=True
     )
     route_schedule = load_route_schedule(schedule_xlsx)
 
