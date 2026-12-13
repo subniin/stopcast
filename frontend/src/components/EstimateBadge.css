@@ -1,0 +1,21 @@
+/* Every congestion number carries this: the value is always inferred, never
+   measured, and the UI should never let that slip. */
+.estimate-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.estimate-badge-on-color {
+  background: rgba(0, 0, 0, 0.16);
+  color: inherit;
+}
+
+.estimate-badge-surface {
+  border: 1px solid var(--color-line);
+  color: var(--color-text-faint);
+}

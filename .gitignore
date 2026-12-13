@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+
+# Test / coverage
+.coverage
+.coverage.*
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# License scan output (scripts/check_licenses.py, scripts/check_source_licenses.py)
+license-report.csv
+scancode-source-report-*.json
+venv_osc_dep_tmp/
+
+# Data (neither raw nor processed is committed). processed used to be
+# (issue #159, 548KB at the 21-stop demo scope), but STOPCAST_SCOPE=seoul
+# makes it 158MB -- corridor_features_daily alone is 96.7MB, and git keeps
+# every past version forever, so a few rebuilds would leave the repo in the
+# gigabytes. Rebuild it with scripts/build_processed.py (data/README.md
+# §1~§7 for the raw downloads) or scripts/build_smoke_data.py for a
+# container smoke test.
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+
+# Secrets / local config
+.env
+*.local.yaml
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
