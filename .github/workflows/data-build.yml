@@ -27,6 +27,7 @@ jobs:
       - name: Download raw data
         env:
           HOLIDAY_API_KEY: ${{ secrets.HOLIDAY_API_KEY }}
+          KMA_API_KEY: ${{ secrets.KMA_API_KEY }}
           STOPCAST_RAW_URLS: ${{ vars.STOPCAST_RAW_URLS }}
         run: python scripts/download_raw.py
 
