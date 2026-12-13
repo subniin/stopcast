@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
-  <img src="assets/banner-light.svg" width="100%" alt="Dots forming a bus at a stop with waiting people">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg?v=2">
+  <img src="assets/banner-light.svg?v=2" width="100%" alt="Dots forming a bus at a stop with waiting people">
 </picture>
 
 **버스 정류장 대기 인원·혼잡도를 공개 데이터로 역추정하는 파이썬 라이브러리**
