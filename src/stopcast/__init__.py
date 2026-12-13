@@ -6,8 +6,9 @@ Core API:
     compute_thresholds -- percentile grade thresholds from a wait table
 """
 
+from stopcast.dataset import load_dataset
 from stopcast.estimator.congestion import compute_thresholds, grade_wait
 from stopcast.estimator.wait_population import estimate_wait
 
 __version__ = "0.3.0"
-__all__ = ["estimate_wait", "grade_wait", "compute_thresholds", "__version__"]
+__all__ = ["estimate_wait", "grade_wait", "compute_thresholds", "load_dataset", "__version__"]

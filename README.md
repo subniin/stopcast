@@ -44,6 +44,16 @@ W(s,t) = Σ_r  B_r(s,t) × (headway_r / 2) × (1 + cv_r²) / 60
 - `headway_r`은 배차간격, `cv_r`은 배차 변동 계수다.
 - 요일·날씨·기온 보정계수를 곱해 그날 조건에 맞춘 값도 낼 수 있다(`features/demand_factors.py`).
 
+데이터 준비 없이 바로 쓰려면 미리 계산한 데이터셋을 받으면 된다. 매월 GitHub Actions가
+공공데이터를 받아 산출물을 릴리스로 배포하고, 로더가 캐시해준다.
+
+```python
+from stopcast import load_dataset
+
+tables = load_dataset()            # 최신 데이터 릴리스
+wait = tables["corridor_wait"]     # 정류장·시간대별 대기 인원 W
+```
+
 데이터를 직접 모으기 어렵다면 `stopcast[data]`의 ingest 모듈이 서울 열린데이터광장
 OA-12913(승하차), 노선 배차 정보, 날씨 데이터를 내려받아 위 입력 형태로 만들어준다.
 준비 절차는 [`data/README.md`](data/README.md) 참고.
