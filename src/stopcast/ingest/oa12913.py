@@ -171,7 +171,11 @@ def build_corridor_stops(
 
     coords = coord_df[["정류소번호", "X좌표", "Y좌표", "정류소 타입"]].drop_duplicates(
         subset="정류소번호"
-    )
+    ).copy()
+    # The coordinate file's ID type depends on its source format (xlsx int
+    # vs csv text); OA-12913's 표준버스정류장ID is text. Normalize both.
+    coords["정류소번호"] = coords["정류소번호"].astype(str).str.strip()
+    meta["표준버스정류장ID"] = meta["표준버스정류장ID"].astype(str).str.strip()
     result = meta.merge(coords, left_on="표준버스정류장ID", right_on="정류소번호", how="left")
     return (
         result.drop(columns=["정류소번호"]).sort_values("표준버스정류장ID").reset_index(drop=True)
