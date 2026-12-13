@@ -23,6 +23,7 @@ import json
 import os
 import re
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -195,7 +196,7 @@ def download_weather(years: int = 3) -> list[str]:
     mapping follows that API's documented response names; verify on the
     first real run.
     """
-    key = os.environ.get("KMA_API_KEY")
+    key = urllib.parse.unquote(os.environ.get("KMA_API_KEY", ""))
     if not key:
         return [
             "KMA_API_KEY가 없어 기상청 ASOS 일자료를 받지 못했습니다. "
@@ -278,7 +279,10 @@ def download_configured_files() -> list[str]:
 
 
 def download_holidays(years: range) -> None:
-    key = os.environ.get("HOLIDAY_API_KEY")
+    # Accept both the encoded and decoded key forms from data.go.kr:
+    # urlencode would double-encode an already-encoded key (% -> %25),
+    # which the API rejects with 403.
+    key = urllib.parse.unquote(os.environ.get("HOLIDAY_API_KEY", ""))
     if not key:
         raise SystemExit("HOLIDAY_API_KEY 환경변수가 필요합니다 (data.go.kr 특일 정보).")
     rows: list[dict[str, str]] = []
@@ -290,8 +294,14 @@ def download_holidays(years: range) -> None:
             "https://apis.data.go.kr/B090041/openapi/service/"
             f"SpcdeInfoService/getRestDeInfo?{params}"
         )
-        with urllib.request.urlopen(url, timeout=30) as resp:
-            root = ET.fromstring(resp.read())
+        try:
+            with urllib.request.urlopen(url, timeout=30) as resp:
+                root = ET.fromstring(resp.read())
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="replace")[:500]
+            raise SystemExit(
+                f"특일 정보 API HTTP {exc.code}: {body}"
+            ) from exc
         for item in root.iter("item"):
             rows.append({child.tag: child.text or "" for child in item})
     dest = RAW_DIR / f"SPCDE_HOLIDAY_{years.start}_{years.stop - 1}.csv"
