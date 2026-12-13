@@ -8,6 +8,16 @@ version = "0.3.0"
 description = "Bus stop congestion estimation from public boarding/alighting data"
 readme = "README.md"
 license = { text = "Apache-2.0" }
+keywords = ["bus", "congestion", "seoul", "public-data", "little's-law", "transit"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+]
 requires-python = ">=3.11"
 dependencies = [
     "numpy>=1.26",
@@ -16,6 +26,11 @@ dependencies = [
     # the headline feature fails on a plain `pip install stopcast`.
     "pyarrow>=15.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/subniin/stopcast"
+Repository = "https://github.com/subniin/stopcast"
+Issues = "https://github.com/subniin/stopcast/issues"
 
 [project.optional-dependencies]
 data = [
