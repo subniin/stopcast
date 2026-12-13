@@ -102,11 +102,11 @@ def build(theme: str) -> str:
         (CX + random.gauss(0, 150), CY + random.gauss(0, 85)) for _ in range(N)
     ]
     frames = []
-    steps = 20
+    steps = 60
     for i in range(steps):
-        t = i / (steps - 1)  # 0 cloud -> 0.5 model -> 1 cloud
-        morph = math.sin(math.pi * t) ** 1.5
-        yaw = math.radians(-14 + 28 * t)
+        t = i / steps  # full 360-degree rotation, seamless loop
+        morph = 1.0
+        yaw = 2 * math.pi * t
         pts = []
         for (cx, cy), p in zip(cloud, model):
             mx, my = project(p, yaw)
@@ -120,7 +120,7 @@ def build(theme: str) -> str:
     return f'''<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" font-family="-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" role="img" aria-label="Stopcast">
 <rect x=".5" y=".5" width="1279" height="399" rx="24" fill="{bg}" stroke="{border}"/>
 <path fill="none" stroke="#2f81f7" stroke-width="4.4" stroke-linecap="round" d="{frames[0]}">
-<animate attributeName="d" values="{values}" dur="6s" repeatCount="indefinite"/>
+<animate attributeName="d" values="{values}" dur="8s" repeatCount="indefinite"/>
 </path>
 <text x="70" y="150" font-size="64" font-weight="700" fill="{title}">Stopcast</text>
 <text x="72" y="205" font-size="21" fill="{sub}">Bus stop congestion, estimated from public data</text>
