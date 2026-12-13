@@ -14,9 +14,12 @@ from stopcast.ingest._common import clean_stop_name, read_cp949_csv
 from stopcast.ingest.oa12913 import DEMO_STOP_IDS
 
 
+_USECOLS = ["표준버스정류장ID", "역명", "사용일자", "승차총승객수", "하차총승객수"]
+
+
 def load_daily_boarding(csv_path: Path) -> pd.DataFrame:
-    """Load one month's raw OA-12912 CSV (cp949-encoded)."""
-    return read_cp949_csv(csv_path, low_memory=False)
+    """Load one month's raw OA-12912 CSV (cp949-encoded), needed columns only."""
+    return read_cp949_csv(csv_path, low_memory=False, usecols=_USECOLS)
 
 
 def build_corridor_daily(
@@ -84,9 +87,18 @@ def run(
     if not csv_paths:
         raise FileNotFoundError(f"No OA-12912 monthly CSVs found in {raw_dir}")
 
-    monthly_frames = [load_daily_boarding(p) for p in csv_paths]
-    combined = pd.concat(monthly_frames, ignore_index=True)
-    daily = build_corridor_daily(combined, stop_ids=stop_ids)
+    # Aggregate month by month: concatenating 36 raw months (44M rows,
+    # Seoul scope) OOM-kills a 16GB GitHub runner. Each month's aggregate
+    # is stop x date, three orders of magnitude smaller.
+    monthly = [
+        build_corridor_daily(load_daily_boarding(p), stop_ids=stop_ids)
+        for p in csv_paths
+    ]
+    daily = (
+        pd.concat(monthly, ignore_index=True)
+        .sort_values(["표준버스정류장ID", "사용일자"])
+        .reset_index(drop=True)
+    )
 
     out_dir.mkdir(parents=True, exist_ok=True)
     daily.to_parquet(out_dir / "corridor_daily.parquet", index=False)
