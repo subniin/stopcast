@@ -52,8 +52,20 @@ term vs. summer break, holidays, etc.)."""
 
 
 def load_boarding_alighting(csv_path: Path) -> pd.DataFrame:
-    """Load one raw OA-12913 monthly CSV (cp949-encoded)."""
-    return read_cp949_csv(csv_path, low_memory=False)
+    """Load one raw OA-12913 monthly CSV (cp949-encoded).
+
+    표준버스정류장ID is coerced to numeric: some monthly files quote it
+    (text) and others don't (int), and mixing the two breaks parquet
+    writes and merges downstream. Rows whose ID isn't numeric (the "~"
+    placeholder) are dropped.
+    """
+    frame = read_cp949_csv(csv_path, low_memory=False)
+    frame["표준버스정류장ID"] = pd.to_numeric(
+        frame["표준버스정류장ID"], errors="coerce"
+    )
+    return frame.dropna(subset=["표준버스정류장ID"]).assign(
+        표준버스정류장ID=lambda df: df["표준버스정류장ID"].astype("int64")
+    )
 
 
 def load_stop_coordinates(csv_path: Path) -> pd.DataFrame:
@@ -173,9 +185,8 @@ def build_corridor_stops(
         subset="정류소번호"
     ).copy()
     # The coordinate file's ID type depends on its source format (xlsx int
-    # vs csv text); OA-12913's 표준버스정류장ID is text. Normalize both.
-    coords["정류소번호"] = coords["정류소번호"].astype(str).str.strip()
-    meta["표준버스정류장ID"] = meta["표준버스정류장ID"].astype(str).str.strip()
+    # vs csv text); normalize to numeric to match 표준버스정류장ID.
+    coords["정류소번호"] = pd.to_numeric(coords["정류소번호"], errors="coerce")
     result = meta.merge(coords, left_on="표준버스정류장ID", right_on="정류소번호", how="left")
     return (
         result.drop(columns=["정류소번호"]).sort_values("표준버스정류장ID").reset_index(drop=True)
