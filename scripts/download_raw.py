@@ -186,6 +186,83 @@ def download_route_schedule() -> None:
     )
 
 
+def download_weather(years: int = 3) -> list[str]:
+    """KMA ASOS daily weather via the data.go.kr API (station 108, Seoul).
+
+    The KMA portal file download needs a login, so this uses the open API
+    instead and writes the same cp949 CSV shape ingest/weather.py reads.
+    Needs KMA_API_KEY (기상청 지상(종관, ASOS) 일자료 조회서비스). Field
+    mapping follows that API's documented response names; verify on the
+    first real run.
+    """
+    key = os.environ.get("KMA_API_KEY")
+    if not key:
+        return [
+            "KMA_API_KEY가 없어 기상청 ASOS 일자료를 받지 못했습니다. "
+            "공공데이터포털에서 '기상청_지상(종관, ASOS) 일자료 조회서비스'를 "
+            "신청해 키를 Secrets에 넣거나, data.kma.go.kr에서 받은 "
+            "OBS_ASOS_DD_*.csv를 data/raw/에 직접 넣어주세요."
+        ]
+    today = date.today()
+    start = date(today.year - years, today.month, 1)
+    field_map = {
+        "tm": "일시",
+        "avgTa": "평균기온(°C)",
+        "maxTa": "최고기온(°C)",
+        "minTa": "최저기온(°C)",
+        "sumRn": "일강수량(mm)",
+        "avgRhm": "평균 상대습도(%)",
+        "ddMefs": "일 최심신적설(cm)",
+        "avgWs": "평균 풍속(m/s)",
+        "maxWs": "최대 풍속(m/s)",
+    }
+    rows: list[dict[str, str]] = []
+    page = 1
+    while True:
+        params = urllib.parse.urlencode(
+            {
+                "serviceKey": key,
+                "pageNo": page,
+                "numOfRows": 999,
+                "dataType": "JSON",
+                "dataCd": "ASOS",
+                "dateCd": "DAY",
+                "startDt": start.strftime("%Y%m%d"),
+                "endDt": today.strftime("%Y%m%d"),
+                "stnIds": 108,
+            }
+        )
+        url = (
+            "https://apis.data.go.kr/1360000/AsosDalyInfoService/"
+            f"getWthrDataList?{params}"
+        )
+        with urllib.request.urlopen(url, timeout=60) as resp:
+            payload = json.load(resp)
+        items = (
+            payload.get("response", {})
+            .get("body", {})
+            .get("items", {})
+            .get("item", [])
+        )
+        if not items:
+            break
+        rows.extend(
+            {korean: item.get(api, "") for api, korean in field_map.items()}
+            for item in items
+        )
+        if len(items) < 999:
+            break
+        page += 1
+    dest = RAW_DIR / f"OBS_ASOS_DD_{today.strftime('%Y%m%d')}.csv"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with dest.open("w", newline="", encoding="cp949") as f:
+        writer = csv.DictWriter(f, fieldnames=list(field_map.values()))
+        writer.writeheader()
+        writer.writerows(rows)
+    print(f"weather: {len(rows)} rows -> {dest}")
+    return []
+
+
 def download_configured_files() -> list[str]:
     """Fetch Seoul file datasets from STOPCAST_RAW_URLS (filename -> URL)."""
     raw = os.environ.get("STOPCAST_RAW_URLS", "")
@@ -236,11 +313,7 @@ def main() -> int:
     problems = download_configured_files()
     today = date.today()
     download_holidays(range(today.year - 3, today.year + 1))
-    # Weather (ASOS) is intentionally not fetched here yet: the portal file
-    # needs a login. Until the data.go.kr ASOS API path is wired up, the
-    # monthly build reuses the last weather file committed by hand, or the
-    # workflow fails at build_processed.py's missing-input check with a
-    # clear message. See data/README.md §4.
+    problems += download_weather()
     for problem in problems:
         print(problem, file=sys.stderr)
     return 1 if problems else 0
