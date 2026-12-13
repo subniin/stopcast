@@ -74,6 +74,16 @@ def build_features_daily(
     # Seoul scope is 13.7M rows; keep only the weather columns the labels
     # need and store labels as categories so the groupby in
     # build_weekday_weather_factor stays within a 16GB runner.
+    # 사용일자 type depends on the source file (text in some OA-12912
+    # months, int in weather); a type mismatch silently merges to all-NaN.
+    corridor_daily = corridor_daily.assign(
+        사용일자=pd.to_numeric(corridor_daily["사용일자"], errors="coerce")
+    ).dropna(subset=["사용일자"])
+    corridor_daily["사용일자"] = corridor_daily["사용일자"].astype("int64")
+    weather_daily = weather_daily.assign(
+        사용일자=pd.to_numeric(weather_daily["사용일자"], errors="coerce")
+    ).dropna(subset=["사용일자"])
+    weather_daily["사용일자"] = weather_daily["사용일자"].astype("int64")
     weather_cols = weather_daily[["사용일자", "강수량", "신적설", "최고기온"]]
     merged = corridor_daily.merge(weather_cols, on="사용일자", how="left")
     merged["요일구분"] = _day_type(merged["사용일자"], holiday_dates).astype("category")
