@@ -193,9 +193,9 @@ def download_stop_coords() -> None:
     frame = pd.read_excel(xlsx).rename(
         columns={"NODE_ID": "정류소번호", "정류소타입": "정류소 타입"}
     )
-    # NODE_ID arrives as text; the pipeline merges it against the integer
-    # 표준버스정류장ID from OA-12913.
-    frame["정류소번호"] = pd.to_numeric(frame["정류소번호"], errors="coerce")
+    # OA-12913's 표준버스정류장ID is text; keep 정류소번호 text too so the
+    # merge in ingest/oa12913.py matches types.
+    frame["정류소번호"] = frame["정류소번호"].astype(str).str.strip()
     frame.to_csv(
         RAW_DIR / "서울시버스정류소위치정보.csv", index=False, encoding="cp949"
     )
