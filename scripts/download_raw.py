@@ -122,6 +122,70 @@ def download_oa12913(months: int = 12) -> None:
             year, month = year - 1, 12
 
 
+# Anchors verified 2026-12-13 by actually downloading each file:
+#   OA-12912 2026-11 -> seq 164, infSeq 3 (monthly, ~144MB per month)
+#   OA-15067 2026-11-02 snapshot -> seq 60, infSeq 1 (xlsx)
+#   OA-15066 2026-11-02 snapshot -> seq 75, infSeq 1 (xlsx, headways)
+OA12912_ANCHOR = ((2026, 11), 164)
+SNAPSHOT_ANCHORS = {"OA-15067": ((2026, 11), 60), "OA-15066": ((2026, 11), 75)}
+
+
+def _months_ago(year: int, month: int, back: int) -> tuple[int, int]:
+    total = year * 12 + (month - 1) - back
+    return total // 12, total % 12 + 1
+
+
+def download_oa12912(months: int = 36) -> None:
+    """Daily boarding files; existing files are kept (cache-friendly)."""
+    today = date.today()
+    year, month = _months_ago(today.year, today.month, 1)
+    for back in range(months):
+        y, m = _months_ago(year, month, back)
+        dest = (
+            RAW_DIR
+            / "BUS_STATION_BOARDING_MONTH"
+            / f"BUS_STATION_BOARDING_MONTH_{y}{m:02d}.csv"
+        )
+        if not dest.exists():
+            seq = OA12912_ANCHOR[1] + (y - 2026) * 12 + (m - 11)
+            download_seoul_file_probing("OA-12912", seq, dest)
+
+
+def download_latest_snapshot(inf_id: str, dest: Path) -> None:
+    """Snapshot datasets add roughly one dated file per month; probe nearby
+    seq values from newest to oldest and take the first real file."""
+    today = date.today()
+    (anchor_year, anchor_month), anchor_seq = SNAPSHOT_ANCHORS[inf_id]
+    expected = anchor_seq + (today.year - anchor_year) * 12 + (today.month - anchor_month)
+    errors = []
+    for seq in range(expected + 2, expected - 3, -1):
+        try:
+            download_seoul_file_probing(inf_id, seq, dest)
+            return
+        except RuntimeError as exc:
+            errors.append(str(exc))
+    raise RuntimeError("; ".join(errors))
+
+
+def download_stop_coords() -> None:
+    """OA-15067 ships xlsx; the pipeline reads a cp949 CSV, so convert."""
+    import pandas as pd
+
+    xlsx = RAW_DIR / "서울시버스정류소위치정보.xlsx"
+    download_latest_snapshot("OA-15067", xlsx)
+    frame = pd.read_excel(xlsx)
+    frame.to_csv(
+        RAW_DIR / "서울시버스정류소위치정보.csv", index=False, encoding="cp949"
+    )
+    print(f"stop coords: {len(frame)} rows")
+
+
+def download_route_schedule() -> None:
+    download_latest_snapshot(
+        "OA-15066", RAW_DIR / "서울시버스노선기본정보.xlsx"
+    )
+
+
 def download_configured_files() -> list[str]:
     """Fetch Seoul file datasets from STOPCAST_RAW_URLS (filename -> URL)."""
     raw = os.environ.get("STOPCAST_RAW_URLS", "")
@@ -166,6 +230,9 @@ def download_holidays(years: range) -> None:
 
 def main() -> int:
     download_oa12913()
+    download_oa12912()
+    download_stop_coords()
+    download_route_schedule()
     problems = download_configured_files()
     today = date.today()
     download_holidays(range(today.year - 3, today.year + 1))
