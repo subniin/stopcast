@@ -190,7 +190,9 @@ def download_stop_coords() -> None:
 
     xlsx = RAW_DIR / "서울시버스정류소위치정보.xlsx"
     download_latest_snapshot("OA-15067", xlsx)
-    frame = pd.read_excel(xlsx)
+    frame = pd.read_excel(xlsx).rename(
+        columns={"NODE_ID": "정류소번호", "정류소타입": "정류소 타입"}
+    )
     frame.to_csv(
         RAW_DIR / "서울시버스정류소위치정보.csv", index=False, encoding="cp949"
     )
