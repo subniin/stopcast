@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "stopcast"
-version = "0.3.0"
+version = "0.3.1"
 description = "Bus stop congestion estimation from public boarding/alighting data"
 readme = "README.md"
 license = { text = "Apache-2.0" }
